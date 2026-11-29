@@ -3,12 +3,17 @@ import 'package:markora_attendance/health_api.dart';
 import 'package:markora_attendance/main.dart';
 
 void main() {
-  testWidgets('mock health probes display their results', (tester) async {
-    await tester.pumpWidget(MarkoraApp(api: HealthApi(null)));
-    expect(find.textContaining('MOCK'), findsOneWidget);
-    await tester.tap(find.text('Check connection'));
+  testWidgets('launch opens employee sign-in with access to activation', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MarkoraApp(base: Uri.parse('https://markora.example/api/v1')),
+    );
+    expect(find.text('Employee sign-in'), findsOneWidget);
+    expect(find.text('Backend connection'), findsNothing);
+    await tester.tap(find.text('Activate my account'));
     await tester.pumpAndSettle();
-    expect(find.text('OK'), findsNWidgets(2));
+    expect(find.text('Paste your activation link'), findsOneWidget);
   });
 
   test('readiness failure preserves the error code and request ID', () {

@@ -1,12 +1,6 @@
 # Markora Attendance
 
-Android Flutter foundation for the Markora API 0.8.0 handoff. The connection screen checks the public liveness and database readiness endpoints.
-
-Run in debug mode with labeled mock responses:
-
-```powershell
-flutter run
-```
+Android Flutter app for the Markora API 0.8.0 contract. The app opens to employee sign-in. New employees can select **Activate my account** and paste the full link issued by their administrator. The top-right button switches between light and dark mode.
 
 Run on an Android emulator with the backend listening on port 3000 on the same Windows host:
 
@@ -14,4 +8,6 @@ Run on an Android emulator with the backend listening on port 3000 on the same W
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api/v1
 ```
 
-For a physical device or release build, pass the backend owner's HTTPS base ending in /api/v1. Release builds require a configured API base. Activation, sign-in, device approval, and attendance are future milestones.
+For USB testing on a physical phone, forward the debug port with `adb reverse tcp:3000 tcp:3000` and run Flutter with `--dart-define=API_BASE_URL=http://127.0.0.1:3000/api/v1`. Use the actual backend port on the host side of the forwarding rule.
+
+Release builds require the backend's HTTPS base ending in `/api/v1`. Device approval and attendance are future milestones.
