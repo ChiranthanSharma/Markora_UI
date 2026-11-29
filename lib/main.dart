@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'health_api.dart';
+import 'employee_auth.dart';
 
 void main() {
   const configuredBase = String.fromEnvironment('API_BASE_URL');
@@ -103,6 +104,13 @@ class _HealthScreenState extends State<HealthScreen> {
         const SizedBox(height: 8),
         Text(api.isMock ? 'MOCK · Local test responses' : api.base.toString()),
         const SizedBox(height: 16),
+        if (api.base case final base?)
+          FilledButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => EmployeeAuth(base: base)),
+            ),
+            child: const Text('Employee sign-in'),
+          ),
         _status('API service', _live),
         _status('Database readiness', _ready),
         const SizedBox(height: 16),
