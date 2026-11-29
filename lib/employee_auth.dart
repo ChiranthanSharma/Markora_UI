@@ -1,3 +1,4 @@
+import 'phone_setup.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -210,88 +211,108 @@ class _EmployeeAuthState extends State<EmployeeAuth> {
               ),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              if (session == null) ...[
-                _label(
-                  colors,
-                  activation ? "Activation link" : "Employee login",
-                ),
-                TextField(
-                  controller: identity,
-                  enabled: !busy,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  decoration: InputDecoration(
-                    prefixIcon: Icon(
-                      activation ? Icons.link : Icons.person_outline,
-                    ),
-                    hintText: activation
-                        ? 'Paste your activation link'
-                        : 'Enter your employee login',
+          body: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - 48).clamp(
+                    0.0,
+                    double.infinity,
                   ),
                 ),
-                const SizedBox(height: 24),
-                _label(colors, activation ? "New password" : "Password"),
-                TextField(
-                  controller: password,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => submit(),
-                  enabled: !busy,
-                  obscureText: !showPassword,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    hintText: activation
-                        ? 'Create a password'
-                        : 'Enter your password',
-                    suffixIcon: IconButton(
-                      tooltip: showPassword ? 'Hide password' : 'Show password',
-                      icon: Icon(
-                        showPassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
+                child: Column(
+                  mainAxisAlignment: session == null
+                      ? MainAxisAlignment.start
+                      : MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (session == null) ...[
+                      _label(
+                        colors,
+                        activation ? "Activation link" : "Employee login",
                       ),
-                      onPressed: () =>
-                          setState(() => showPassword = !showPassword),
+                      TextField(
+                        controller: identity,
+                        enabled: !busy,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        decoration: InputDecoration(
+                          prefixIcon: Icon(
+                            activation ? Icons.link : Icons.person_outline,
+                          ),
+                          hintText: activation
+                              ? 'Paste your activation link'
+                              : 'Enter your employee login',
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      _label(colors, activation ? "New password" : "Password"),
+                      TextField(
+                        controller: password,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => submit(),
+                        enabled: !busy,
+                        obscureText: !showPassword,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          hintText: activation
+                              ? 'Create a password'
+                              : 'Enter your password',
+                          suffixIcon: IconButton(
+                            tooltip: showPassword
+                                ? 'Hide password'
+                                : 'Show password',
+                            icon: Icon(
+                              showPassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                            onPressed: () =>
+                                setState(() => showPassword = !showPassword),
+                          ),
+                        ),
+                      ),
+                    ] else
+                      PhoneSetup(base: widget.base!, session: session!),
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: busy ? null : submit,
+                      child: Text(
+                        busy
+                            ? 'Please wait…'
+                            : session != null
+                            ? 'Sign out'
+                            : activation
+                            ? 'Activate account'
+                            : 'Sign in',
+                      ),
                     ),
-                  ),
-                ),
-              ] else
-                Text('Signed in as ${session!['user']['name']}'),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: busy ? null : submit,
-                child: Text(
-                  busy
-                      ? 'Please wait…'
-                      : session != null
-                      ? 'Sign out'
-                      : activation
-                      ? 'Activate account'
-                      : 'Sign in',
+                    if (session == null)
+                      TextButton(
+                        onPressed: busy
+                            ? null
+                            : () => setState(() {
+                                activation = !activation;
+                                showPassword = false;
+                                identity.clear();
+                                password.clear();
+                                message = '';
+                              }),
+                        child: Text(
+                          activation
+                              ? 'Back to sign-in'
+                              : 'Activate my account',
+                        ),
+                      ),
+                    if (message.isNotEmpty)
+                      Semantics(liveRegion: true, child: Text(message)),
+                  ],
                 ),
               ),
-              if (session == null)
-                TextButton(
-                  onPressed: busy
-                      ? null
-                      : () => setState(() {
-                          activation = !activation;
-                          showPassword = false;
-                          identity.clear();
-                          password.clear();
-                          message = '';
-                        }),
-                  child: Text(
-                    activation ? 'Back to sign-in' : 'Activate my account',
-                  ),
-                ),
-              if (message.isNotEmpty)
-                Semantics(liveRegion: true, child: Text(message)),
-            ],
+            ),
           ),
         ),
       ),
