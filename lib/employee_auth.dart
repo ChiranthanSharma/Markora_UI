@@ -26,6 +26,7 @@ class _EmployeeAuthState extends State<EmployeeAuth> {
 
   Future<void> submit() async {
     if (busy) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       busy = true;
       message = '';
@@ -157,6 +158,8 @@ class _EmployeeAuthState extends State<EmployeeAuth> {
               ),
               TextField(
                 controller: password,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => submit(),
                 enabled: !busy,
                 obscureText: true,
                 autocorrect: false,
