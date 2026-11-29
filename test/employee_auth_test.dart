@@ -22,7 +22,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Activate account'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Enter the activation link issued for this server.'),
+        find.text('Paste the full activation link issued for this server.'),
         findsOneWidget,
       );
       await tester.tap(find.text('Back to sign-in'));

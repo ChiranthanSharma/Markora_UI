@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class EmployeeAuth extends StatefulWidget {
-  const EmployeeAuth({super.key, required this.base});
-  final Uri base;
+  const EmployeeAuth({super.key, required this.base, this.configurationError});
+  final Uri? base;
+  final String? configurationError;
   @override
   State<EmployeeAuth> createState() => _EmployeeAuthState();
 }
@@ -13,6 +15,8 @@ class _EmployeeAuthState extends State<EmployeeAuth> {
   final identity = TextEditingController();
   final password = TextEditingController();
   bool activation = false;
+  bool showPassword = false;
+  bool darkMode = true;
   bool busy = false;
   String message = '';
   Map<String, dynamic>? session;
@@ -26,6 +30,15 @@ class _EmployeeAuthState extends State<EmployeeAuth> {
 
   Future<void> submit() async {
     if (busy) return;
+    final base = widget.base;
+    if (base == null) {
+      setState(
+        () => message =
+            widget.configurationError ??
+            "Set API_BASE_URL to connect to Markora.",
+      );
+      return;
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       busy = true;
@@ -48,15 +61,22 @@ class _EmployeeAuthState extends State<EmployeeAuth> {
         };
       } else if (activation) {
         final link = Uri.tryParse(login);
+        const localHosts = {'127.0.0.1', 'localhost', '10.0.2.2'};
+        final localPreviewLink =
+            kDebugMode &&
+            base.scheme == 'http' &&
+            localHosts.contains(base.host) &&
+            link?.scheme == 'http' &&
+            localHosts.contains(link?.host);
         if (link == null ||
             !link.hasAuthority ||
-            link.scheme != widget.base.scheme ||
+            link.scheme != base.scheme ||
             link.userInfo.isNotEmpty ||
-            link.origin != widget.base.origin ||
+            (link.origin != base.origin && !localPreviewLink) ||
             link.path != '/admin/activate' ||
             !RegExp(r'^token=[A-Za-z0-9_-]{43}$').hasMatch(link.fragment)) {
           throw const FormatException(
-            'Enter the activation link issued for this server.',
+            'Paste the full activation link issued for this server.',
           );
         }
         if (password.text.length < 12 || password.text.length > 128) {
@@ -82,7 +102,7 @@ class _EmployeeAuthState extends State<EmployeeAuth> {
       }
       final response = await (() async {
         final req = await client.postUrl(
-          widget.base.replace(path: '${widget.base.path}/auth/$route'),
+          base.replace(path: '${base.path}/auth/$route'),
         );
         req.followRedirects = false;
         req.headers.contentType = ContentType.json;
@@ -107,6 +127,7 @@ class _EmployeeAuthState extends State<EmployeeAuth> {
           };
         } else if (activation && data?['status'] == 'PASSWORD_SET') {
           activation = false;
+          showPassword = false;
           identity.clear();
           password.clear();
           message = 'Account activated. Sign in with your employee login.';
@@ -137,71 +158,163 @@ class _EmployeeAuthState extends State<EmployeeAuth> {
   @override
   Widget build(BuildContext context) {
     final title = activation ? 'Activate account' : 'Employee sign-in';
-    return PopScope(
-      canPop: !busy && session == null,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(session == null ? title : 'Employee account'),
+    final colors =
+        ColorScheme.fromSeed(
+          seedColor: const Color(0xffb41030),
+          brightness: darkMode ? Brightness.dark : Brightness.light,
+        ).copyWith(
+          primary: darkMode ? const Color(0xffffaabd) : const Color(0xffa0132c),
+          surface: darkMode ? const Color(0xff242424) : const Color(0xfffafafa),
+        );
+    final theme = ThemeData(
+      colorScheme: colors,
+      scaffoldBackgroundColor: colors.surface,
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: darkMode ? const Color(0xff303030) : Colors.white,
+        hintStyle: TextStyle(color: colors.onSurfaceVariant),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: const BorderSide(color: Color(0xff525252)),
         ),
-        body: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            if (session == null) ...[
-              TextField(
-                controller: identity,
-                enabled: !busy,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: InputDecoration(
-                  labelText: activation ? 'Activation link' : 'Employee login',
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xffae1230),
+          foregroundColor: Colors.white,
+          minimumSize: const Size.fromHeight(52),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+    return Theme(
+      data: theme,
+      child: PopScope(
+        canPop: !busy && session == null,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(session == null ? title : 'Employee account'),
+            actions: [
+              IconButton(
+                tooltip: darkMode
+                    ? 'Switch to light mode'
+                    : 'Switch to dark mode',
+                icon: Icon(
+                  darkMode
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
                 ),
+                onPressed: () => setState(() => darkMode = !darkMode),
               ),
-              TextField(
-                controller: password,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => submit(),
-                enabled: !busy,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: InputDecoration(
-                  labelText: activation ? 'New password' : 'Password',
+            ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              if (session == null) ...[
+                _label(
+                  colors,
+                  activation ? "Activation link" : "Employee login",
                 ),
-              ),
-            ] else
-              Text('Signed in as ${session!['user']['name']}'),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: busy ? null : submit,
-              child: Text(
-                busy
-                    ? 'Please wait…'
-                    : session != null
-                    ? 'Sign out'
-                    : activation
-                    ? 'Activate account'
-                    : 'Sign in',
-              ),
-            ),
-            if (session == null)
-              TextButton(
-                onPressed: busy
-                    ? null
-                    : () => setState(() {
-                        activation = !activation;
-                        identity.clear();
-                        password.clear();
-                        message = '';
-                      }),
+                TextField(
+                  controller: identity,
+                  enabled: !busy,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    prefixIcon: Icon(
+                      activation ? Icons.link : Icons.person_outline,
+                    ),
+                    hintText: activation
+                        ? 'Paste your activation link'
+                        : 'Enter your employee login',
+                  ),
+                ),
+                const SizedBox(height: 24),
+                _label(colors, activation ? "New password" : "Password"),
+                TextField(
+                  controller: password,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => submit(),
+                  enabled: !busy,
+                  obscureText: !showPassword,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    hintText: activation
+                        ? 'Create a password'
+                        : 'Enter your password',
+                    suffixIcon: IconButton(
+                      tooltip: showPassword ? 'Hide password' : 'Show password',
+                      icon: Icon(
+                        showPassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                      ),
+                      onPressed: () =>
+                          setState(() => showPassword = !showPassword),
+                    ),
+                  ),
+                ),
+              ] else
+                Text('Signed in as ${session!['user']['name']}'),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: busy ? null : submit,
                 child: Text(
-                  activation ? 'Back to sign-in' : 'Activate my account',
+                  busy
+                      ? 'Please wait…'
+                      : session != null
+                      ? 'Sign out'
+                      : activation
+                      ? 'Activate account'
+                      : 'Sign in',
                 ),
               ),
-            if (message.isNotEmpty)
-              Semantics(liveRegion: true, child: Text(message)),
-          ],
+              if (session == null)
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => setState(() {
+                          activation = !activation;
+                          showPassword = false;
+                          identity.clear();
+                          password.clear();
+                          message = '';
+                        }),
+                  child: Text(
+                    activation ? 'Back to sign-in' : 'Activate my account',
+                  ),
+                ),
+              if (message.isNotEmpty)
+                Semantics(liveRegion: true, child: Text(message)),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  Widget _label(ColorScheme colors, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text.rich(
+      TextSpan(
+        text: value,
+        style: TextStyle(
+          color: colors.onSurface,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        children: [
+          TextSpan(
+            text: " *",
+            style: TextStyle(color: colors.error),
+          ),
+        ],
+      ),
+    ),
+  );
 }
